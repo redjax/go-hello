@@ -1,9 +1,20 @@
 package main
 
-import "fmt"
+import (
+	"fmt"
+
+	"golang.org/x/text/cases"
+	"golang.org/x/text/language"
+)
+
+func toTitleCase(s string) string {
+	caser := cases.Title(language.English)
+	return caser.String(s)
+}
 
 func SayHello(name string) string {
-	message := fmt.Sprintf("Hello, %s!", name)
+	titleCasedName := toTitleCase(name)
+	message := fmt.Sprintf("Hello, %s!", titleCasedName)
 
 	return message
 }
