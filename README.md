@@ -58,30 +58,34 @@ The release process is **fully automated** with support for:
 - ✅ **Manual major releases** via GitHub UI or Git tags
 - ✅ **Conventional commits** for automatic version bumping
 - ✅ **Grouped changelogs** by commit type
+- ✅ **Optimized CI/CD** - Skips expensive operations for non-releasable commits
+
+**Performance Note:** The workflow intelligently checks commit messages first. Non-releasable commits (ci, docs, chore) complete in ~10 seconds without downloading Go or installing tools, saving ~90% of CI time compared to always running the full release job.
 
 ### How it Works
 
 #### Automatic Releases (Patch/Minor)
 
-When you merge a PR into `main`, the CI pipeline:
+When you merge a PR into `main` (or push directly), the CI pipeline:
 
-1. **Analyzes commits** since the last release
-2. **Determines if a release should happen**:
-   - `feat(xyz): ...` → **Minor version bump** (v0.1.0 → v0.2.0) ✅
-   - `fix(xyz): ...` → **Patch version bump** (v0.0.1 → v0.0.2) ✅
-   - `chore(xyz): ...` → **No release** ⏭️
-   - `docs(xyz): ...` → **No release** ⏭️
-   - `refactor(xyz): ...` → **No release** ⏭️
-   - `ci(xyz): ...` → **No release** ⏭️
-   - Other types → **No release** ⏭️
-3. **Creates a Git tag** (e.g., `v0.1.0`) if release should happen
+1. **Checks the commit message** (fast, ~10 seconds):
+   - `feat(xyz): ...` → Proceeds to step 2 ✅
+   - `fix(xyz): ...` → Proceeds to step 2 ✅
+   - `chore(xyz): ...`, `docs(xyz): ...`, `ci(xyz): ...`, etc. → **Stops here** ⏭️
+   
+2. **Analyzes commits** since the last release (only if step 1 passed):
+   - `feat:` commits → **Minor version bump** (v0.1.0 → v0.2.0)
+   - `fix:` commits → **Patch version bump** (v0.0.1 → v0.0.2)
+
+3. **Creates a Git tag** (e.g., `v0.1.0`)
+
 4. **Runs GoReleaser** to:
    - Build binaries for Linux, Windows, macOS
    - Create archives (tar.gz/zip)
    - Generate changelog
    - Publish GitHub release
 
-**Important:** Only `feat:` and `fix:` commits trigger automatic releases. Other commit types (docs, chore, refactor, etc.) will NOT create a new release.
+**Important:** Only `feat:` and `fix:` commits trigger automatic releases. Other commit types (docs, chore, refactor, ci) will NOT create a new release and will skip the expensive CI operations (Go installation, svu, GoReleaser).
 
 #### Manual Major Releases
 

@@ -4,14 +4,14 @@
 
 | Scenario | Release? | Version Change |
 |----------|----------|----------------|
-| Merge PR with `feat:` commit | ✅ YES | Minor (v0.x.0) |
-| Merge PR with `fix:` commit | ✅ YES | Patch (v0.0.x) |
-| Merge PR with `docs:` commit only | ⏭️ NO | None |
-| Merge PR with `chore:` commit only | ⏭️ NO | None |
-| Merge PR with `refactor:` commit only | ⏭️ NO | None |
-| Merge PR with `ci:` commit only | ⏭️ NO | None |
-| Push tag `v*.*.*` | ✅ YES | Tag version |
-| Manually trigger workflow | ✅ YES | Specified or auto |
+| Merge PR with `feat:` commit | YES | Minor (v0.x.0) |
+| Merge PR with `fix:` commit | YES | Patch (v0.0.x) |
+| Merge PR with `docs:` commit only | NO | None |
+| Merge PR with `chore:` commit only | NO | None |
+| Merge PR with `refactor:` commit only | NO | None |
+| Merge PR with `ci:` commit only | NO | None |
+| Push tag `v*.*.*` | YES | Tag version |
+| Manually trigger workflow | YES | Specified or auto |
 
 ## Commit Message Format
 
@@ -26,13 +26,13 @@
 ### Examples
 
 ```bash
-# ✅ Triggers MINOR release (v0.1.0 → v0.2.0)
+# Triggers MINOR release (v0.1.0 → v0.2.0)
 git commit -m "feat(auth): Add OAuth authentication"
 
-# ✅ Triggers PATCH release (v0.1.0 → v0.1.1)
+# Triggers PATCH release (v0.1.0 → v0.1.1)
 git commit -m "fix(login): Fix password validation bug"
 
-# ⏭️ NO release
+# NO release
 git commit -m "docs(readme): Update installation guide"
 git commit -m "chore(deps): Update Go modules"
 git commit -m "refactor(api): Improve error handling"
@@ -84,7 +84,7 @@ ls dist/
 ## Troubleshooting
 
 ### "No release created"
-- ✅ Expected if commits are only docs/chore/refactor/ci
+- Expected if commits are only docs/chore/refactor/ci
 - Include a `feat:` or `fix:` commit to trigger release
 
 ### "Tag already exists"
@@ -99,20 +99,21 @@ ls dist/
 
 ```
 .github/workflows/
-├── release.yml        # Main release workflow
+├── release.yml        # Main release workflow (optimized)
 └── validate-pr.yml    # PR title validation
 
+docs/
+├── EXAMPLES.md            # Real-world examples
+├── QUICK_REFERENCE.md     # This file
+└── WORKFLOW_OPTIMIZATION.md  # Performance details
+
 .goreleaser.yaml       # GoReleaser config
-RELEASE_PROCESS.md     # Full documentation
-EXAMPLES.md            # Real-world examples
-WORKFLOW_DIAGRAM.md    # Visual workflows
 ```
 
 ## Links
 
-- [Full Documentation](./RELEASE_PROCESS.md)
+- [Workflow Optimization Details](./WORKFLOW_OPTIMIZATION.md)
 - [Examples](./EXAMPLES.md)
-- [Workflow Diagrams](./WORKFLOW_DIAGRAM.md)
 - [GoReleaser Docs](https://goreleaser.com/)
 - [Conventional Commits](https://www.conventionalcommits.org/)
 
@@ -138,6 +139,12 @@ git commit -m "chore(deps): Update all dependencies"
 # Result: No release (included in next feat/fix release)
 ```
 
+### Update CI workflow
+```bash
+git commit -m "ci(workflows): Optimize release workflow"
+# Result: No release
+```
+
 ### Major release
 ```bash
 # When ready for v1.0.0, v2.0.0, etc.
@@ -151,13 +158,32 @@ git push origin v1.0.0
 ```
 Push to main
     ↓
-Checkout + Setup Go
+check-commits job
     ↓
-Install svu
+Check commit message
     ↓
-Analyze commits
-    ↓
-feat: found? → Minor bump → Create tag → GoReleaser
-fix: found?  → Patch bump → Create tag → GoReleaser
-Neither?     → Skip (no release)
+    ├─ feat: or fix: found → should_release=true
+    │       ↓
+    │   release job runs
+    │   • Install Go
+    │   • Install svu
+    │   • Calculate version
+    │   • Run GoReleaser
+    │
+    └─ Other commit types → should_release=false
+            ↓
+        Workflow stops here
+        • No Go installation
+        • No svu installation
+        • No GoReleaser
 ```
+
+## Best Practices
+
+1. Use `feat:` for new features (minor bump)
+2. Use `fix:` for bug fixes (patch bump)
+3. Use `docs:`, `chore:`, `ci:` for non-release changes
+4. Combine commit types in PRs when appropriate
+5. Test locally with `goreleaser --snapshot` before merging
+6. Use conventional commit format consistently
+7. Monitor GitHub Actions for workflow efficiency
