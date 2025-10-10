@@ -1,0 +1,121 @@
+---
+name: Release
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release (e.g., v2.0.0 for major, leave empty for auto)'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ## Full history needed for svu
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          ## Check current release version at https://go.dev/doc/devel/release
+          go-version: '1.23'
+
+      - name: Install svu
+        run: |
+          echo "Installing svu"
+          go install github.com/caarlos0/svu@latest
+
+      - name: Determine version
+        id: version
+        run: |
+          ## Check if this is a tag push
+          if [[ "${{ github.ref }}" == refs/tags/* ]]; then
+            VERSION="${{ github.ref_name }}"
+
+            echo "Tag push detected: $VERSION"
+            echo "version=$VERSION" >> $GITHUB_OUTPUT
+            echo "should_release=true" >> $GITHUB_OUTPUT
+
+          ## Check if manual version was provided
+          elif [[ -n "${{ github.event.inputs.version }}" ]]; then
+            VERSION="${{ github.event.inputs.version }}"
+            echo "Manual version specified: $VERSION"
+            echo "version=$VERSION" >> $GITHUB_OUTPUT
+            echo "should_release=true" >> $GITHUB_OUTPUT
+
+          else
+            ## Auto-calculate next version based on conventional commits
+            CURRENT=$(git describe --tags --abbrev=0 2>/dev/null || echo "v0.0.0")
+            echo "Current version: $CURRENT"
+            
+            ## Get commits since last tag
+            COMMITS=$(git log ${CURRENT}..HEAD --pretty=format:"%s")
+            echo "Commits since last tag:"
+            echo "$COMMITS"
+            
+            ## Check for feat: commits (minor bump)
+            if echo "$COMMITS" | grep -q "^feat"; then
+              VERSION=$(svu minor)
+              echo "Found 'feat:' commits, bumping minor version to $VERSION"
+              echo "version=$VERSION" >> $GITHUB_OUTPUT
+              echo "should_release=true" >> $GITHUB_OUTPUT
+
+            ## Check for fix: commits (patch bump)
+            elif echo "$COMMITS" | grep -q "^fix"; then
+              VERSION=$(svu patch)
+              echo "Found 'fix:' commits, bumping patch version to $VERSION"
+              echo "version=$VERSION" >> $GITHUB_OUTPUT
+              echo "should_release=true" >> $GITHUB_OUTPUT
+
+            else
+              echo "No 'feat:' or 'fix:' commits found. Skipping release."
+              echo "Commits were:"
+              echo "$COMMITS"
+              echo "should_release=false" >> $GITHUB_OUTPUT
+            fi
+
+          fi
+
+      - name: Check if tag exists
+        id: check_tag
+        if: steps.version.outputs.should_release == 'true'
+        run: |
+          if git rev-parse "${{ steps.version.outputs.version }}" >/dev/null 2>&1; then
+            echo "exists=true" >> $GITHUB_OUTPUT
+            echo "Tag ${{ steps.version.outputs.version }} already exists"
+          else
+            echo "exists=false" >> $GITHUB_OUTPUT
+            echo "Tag ${{ steps.version.outputs.version }} does not exist, will create"
+          fi
+
+      - name: Create and push tag
+        if: steps.version.outputs.should_release == 'true' && steps.check_tag.outputs.exists == 'false'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git tag -a "${{ steps.version.outputs.version }}" -m "Release ${{ steps.version.outputs.version }}"
+          git push origin "${{ steps.version.outputs.version }}"
+
+      - name: Run GoReleaser
+        if: steps.version.outputs.should_release == 'true'
+        uses: goreleaser/goreleaser-action@v6
+        with:
+          distribution: goreleaser
+          version: '~> v2'
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
