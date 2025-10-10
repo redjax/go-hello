@@ -92,6 +92,7 @@ jobs:
         with:
           ## Check current release version at https://go.dev/doc/devel/release
           go-version: '1.23'
+          cache: false
 
       - name: Install svu
         run: |
